@@ -35,11 +35,7 @@ The three folders are near-identical; version-specific code is confined to `util
 
 ## Credits
 
-- [EarthMC](https://earthmc.net) and its [docs](https://earthmc.net/docs/chat), which describe the global chat format.
 - [Chatting](https://modrinth.com/mod/chatting) by Polyfrost — the tabbed-chat mod this set out to be an EarthMC-specific answer to.
-- [Chatty](https://github.com/jwkerr/Chatty) by jwkerr — its source confirmed EarthMC's private-message format when nothing else documented it.
-- [Chat Patches](https://modrinth.com/mod/chatpatches) by obro1961 — this mod moves its search bar clear of the tab bar and works around its timestamps.
-- [Fabric](https://fabricmc.net) (Loader, API and Loom), [Mixin](https://github.com/SpongePowered/Mixin) by SpongePowered, and [Mod Menu](https://modrinth.com/mod/modmenu) by Terraformers.
 - Written with [Claude Code](https://claude.com/claude-code).
 
 ## Licence
