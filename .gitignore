@@ -1,0 +1,15 @@
+# Gradle / Loom
+build/
+.gradle/
+loom-cache/
+
+# Dev client and server data (worlds, logs, screenshots, configs)
+run/
+
+# Local machine paths, never published
+local.properties
+
+# Editors and OS
+.idea/
+*.iml
+.DS_Store

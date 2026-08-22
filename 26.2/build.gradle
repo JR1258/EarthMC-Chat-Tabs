@@ -1,0 +1,90 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"emcchat" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+repositories {
+	maven {
+		name = 'Terraformers'
+		url = 'https://maven.terraformersmc.com/releases'
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Compile-time only: the Mod Menu entrypoint is never loaded without Mod Menu.
+	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+java {
+	withSourcesJar()
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = "UTF-8"
+}
+
+// Copies the finished jar straight into the Modrinth App profile so a build is
+// immediately testable in game. Old copies are cleared out first so a version
+// bump does not leave two jars behind.
+// Your own install path belongs in local.properties, which is never committed.
+def localProperties = new Properties()
+def localPropertiesFile = file('local.properties')
+if (localPropertiesFile.exists()) {
+	localPropertiesFile.withInputStream { localProperties.load(it) }
+}
+def modsDirPath = localProperties.getProperty('mods_dir') ?: (project.findProperty('mods_dir') ?: '')
+def modsDir = modsDirPath.isEmpty() ? null : file(modsDirPath)
+
+tasks.register('installMod', Copy) {
+	description = 'Copies the built jar into the Minecraft mods folder.'
+	group = 'build'
+	dependsOn tasks.named('jar')
+	from tasks.named('jar')
+	if (modsDir != null) {
+		into modsDir
+	}
+	onlyIf { modsDir != null && modsDir.isDirectory() }
+	doFirst {
+		delete fileTree(modsDir) {
+			include "${project.archives_base_name}-*.jar"
+		}
+	}
+}
+
+tasks.named('build') {
+	finalizedBy tasks.named('installMod')
+}
