@@ -52,6 +52,15 @@ public final class TabBar {
 		return top;
 	}
 
+	/** X of the leftmost pixel of the bar, for mods sharing the strip. */
+	public static int leftEdge(Font font, int screenWidth, int screenHeight) {
+		int left = screenWidth;
+		for (TabRect rect : layout(font, screenWidth, screenHeight)) {
+			left = Math.min(left, rect.x());
+		}
+		return left;
+	}
+
 	public static String label(TabDef tab) {
 		String title = tab.title == null || tab.title.isEmpty() ? tab.id : tab.title;
 		int unread = ChatTabs.unread(tab);

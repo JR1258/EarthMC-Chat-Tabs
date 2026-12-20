@@ -4,6 +4,7 @@ import net.earthmcchat.config.ChannelDef;
 import net.earthmcchat.config.ChatConfig;
 import net.earthmcchat.config.ConfigManager;
 import net.earthmcchat.config.TabDef;
+import net.earthmcchat.util.ServerCheck;
 import net.earthmcchat.util.Vanilla;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
@@ -30,8 +31,8 @@ public final class ChatTabs {
 	private static final List<StoredMessage> MESSAGES = new ArrayList<>();
 	/** Tabs the mod adds by itself for this session; not written to the config file. */
 	private static final List<TabDef> DYNAMIC_TABS = new ArrayList<>();
-	/** Language channels currently joined, as reported by the server. */
-	private static final Set<String> LANGUAGE_CHANNELS = new LinkedHashSet<>();
+	/** Channels currently joined, as reported by the server. Premium and language ones get a tab. */
+	private static final Set<String> JOINED_CHANNELS = new LinkedHashSet<>();
 	/** Set once party chat is seen, since there is no way to ask whether you are in a party. */
 	private static boolean partyActive = false;
 	private static final Map<String, Integer> UNREAD = new HashMap<>();
@@ -179,7 +180,7 @@ public final class ChatTabs {
 		StoredMessage stored = new StoredMessage(message, channelId, pinnedTabId);
 		MESSAGES.add(stored);
 		while (MESSAGES.size() > Math.max(50, config.maxStoredMessages)) {
-			MESSAGES.remove(0);
+			dropOldestOfBusiestChannel();
 		}
 
 		TabDef active = active();
@@ -194,6 +195,28 @@ public final class ChatTabs {
 		}
 
 		return visible;
+	}
+
+	/**
+	 * Makes room at the expense of whichever channel has the most stored. Dropping
+	 * simply the oldest let a few minutes of Global push out everything said in town
+	 * and nation chat that evening.
+	 */
+	private static void dropOldestOfBusiestChannel() {
+		Map<String, Integer> counts = new HashMap<>();
+		String busiest = null;
+		for (StoredMessage stored : MESSAGES) {
+			int count = counts.merge(stored.channelId(), 1, Integer::sum);
+			if (busiest == null || count > counts.get(busiest)) {
+				busiest = stored.channelId();
+			}
+		}
+		for (int i = 0; i < MESSAGES.size(); i++) {
+			if (MESSAGES.get(i).channelId().equals(busiest)) {
+				MESSAGES.remove(i);
+				return;
+			}
+		}
 	}
 
 	public static boolean accepts(TabDef tab, String channelId) {
@@ -211,11 +234,16 @@ public final class ChatTabs {
 	/** Pushes the active tab's backlog into the vanilla chat hud. */
 	public static void rebuildChat() {
 		ChatComponent chat = Vanilla.chat();
-		if (!(chat instanceof ChatComponentDuck duck)) {
+		// With nothing stored the hud holds messages this mod never saw, from another
+		// server or from before it was switched on. Replacing them would wipe the chat.
+		if (!(chat instanceof ChatComponentDuck duck) || MESSAGES.isEmpty()
+			|| Minecraft.getInstance().getConnection() == null) {
 			return;
 		}
 
-		TabDef active = active();
+		// Switched off: hand every message back, then stop tracking them.
+		boolean takenOver = ServerCheck.active();
+		TabDef active = takenOver ? active() : null;
 		List<GuiMessage> visible = new ArrayList<>();
 		for (StoredMessage stored : MESSAGES) {
 			if (active == null || showsIn(active, stored)) {
@@ -223,6 +251,9 @@ public final class ChatTabs {
 			}
 		}
 		duck.emcchat$setDisplayedMessages(visible);
+		if (!takenOver) {
+			clear();
+		}
 	}
 
 	public static void clear() {
@@ -230,10 +261,22 @@ public final class ChatTabs {
 		UNREAD.clear();
 	}
 
+	/**
+	 * Starts a new session. What was said before is kept if it is still on the hud,
+	 * which is the case with mods that stop vanilla clearing chat between servers.
+	 */
+	public static void onJoin() {
+		reset();
+		if (Vanilla.chat() instanceof ChatComponentDuck duck && duck.emcchat$isEmpty()) {
+			MESSAGES.clear();
+		}
+		rebuildChat();
+	}
+
 	public static void reset() {
-		clear();
+		UNREAD.clear();
 		DYNAMIC_TABS.clear();
-		LANGUAGE_CHANNELS.clear();
+		JOINED_CHANNELS.clear();
 		partyActive = false;
 		activeTabId = null;
 	}
@@ -266,19 +309,27 @@ public final class ChatTabs {
 		return MESSAGES.size();
 	}
 
-	/** Records which language channels you are in and rebuilds the tabs to match. */
-	public static void syncLanguageTabs(Collection<String> joinedChannelIds) {
-		LANGUAGE_CHANNELS.clear();
-		LANGUAGE_CHANNELS.addAll(joinedChannelIds);
+	/** Records which channels you are in and rebuilds the tabs to match. */
+	public static void syncChannelTabs(Collection<String> joinedChannelIds) {
+		JOINED_CHANNELS.clear();
+		JOINED_CHANNELS.addAll(joinedChannelIds);
 		rebuildDynamicTabs();
 	}
 
 	/**
-	 * Rebuilds the session-only tabs: Party first when you are in one, then a tab
-	 * for each joined language channel, in config order.
+	 * Rebuilds the session-only tabs: Premium and Party first when you are in them,
+	 * then a tab for each joined language channel, in config order.
 	 */
 	private static void rebuildDynamicTabs() {
+		TabDef before = active();
 		DYNAMIC_TABS.clear();
+
+		if (JOINED_CHANNELS.contains(ChatConfig.PREMIUM_CHANNEL) && !hasConfiguredTabFor(ChatConfig.PREMIUM_CHANNEL)) {
+			ChannelDef premium = ChannelIndex.byId(ChatConfig.PREMIUM_CHANNEL);
+			if (premium != null) {
+				DYNAMIC_TABS.add(new TabDef(premium.id, premium.name, premium.id).shortTitle("PREM"));
+			}
+		}
 
 		if (partyActive && !hasConfiguredTabFor(ChatConfig.PARTY_CHANNEL)) {
 			ChannelDef party = ChannelIndex.byId(ChatConfig.PARTY_CHANNEL);
@@ -288,7 +339,7 @@ public final class ChatTabs {
 		}
 
 		for (ChannelDef def : ChannelIndex.all()) {
-			if (!def.language || !LANGUAGE_CHANNELS.contains(def.id)) {
+			if (!def.language || !JOINED_CHANNELS.contains(def.id)) {
 				continue;
 			}
 			if (hasConfiguredTabFor(def.id)) {
@@ -297,7 +348,12 @@ public final class ChatTabs {
 			DYNAMIC_TABS.add(new TabDef(def.id, def.name, def.id));
 		}
 
-		rebuildChat();
+		// Rewriting the chat also scrolls it back to the bottom, so leave it alone
+		// unless the tab you are reading is the one that changed.
+		TabDef after = active();
+		if (before == null || after == null || !before.id.equals(after.id) || !before.channels.equals(after.channels)) {
+			rebuildChat();
+		}
 	}
 
 	private static boolean hasConfiguredTabFor(String channelId) {

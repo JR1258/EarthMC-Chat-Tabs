@@ -17,8 +17,8 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 /**
- * Keeps track of which channels you are in, so language channels can get their
- * own tab.
+ * Keeps track of which channels you are in, so language channels and premium
+ * chat can get their own tab, and of which one the server sends your messages to.
  *
  * <p>Two sources feed it: the reply to {@code /ch list}, which EarthMC prints as
  * {@code You are currently in trade (read), ... and local (read).}, and the live
@@ -26,8 +26,11 @@ import java.util.regex.PatternSyntaxException;
  */
 public final class ChannelSync {
 	private static final int RESPONSE_WINDOW_TICKS = 100;
+	private static final Pattern PARTIAL_LIST = Pattern.compile(" and \\d+ other channels?");
 
 	private static Pattern listEntryPattern;
+	private static Pattern writePattern;
+	private static Pattern alreadyInPattern;
 	private static Pattern joinPattern;
 	private static Pattern leavePattern;
 	private static final List<Pattern> partyLeavePatterns = new ArrayList<>();
@@ -45,6 +48,8 @@ public final class ChannelSync {
 	public static void rebuildPatterns() {
 		ChatConfig config = ConfigManager.get();
 		listEntryPattern = compile(config.channelListEntryPattern);
+		writePattern = compile(config.channelWritePattern);
+		alreadyInPattern = compile(config.channelAlreadyInPattern);
 		joinPattern = compile(config.channelJoinPattern);
 		leavePattern = compile(config.channelLeavePattern);
 
@@ -148,12 +153,35 @@ public final class ChannelSync {
 			}
 		}
 
-		if (ticksUntilApply <= 0 || listEntryPattern == null) {
+		if (alreadyInPattern != null) {
+			Matcher matcher = alreadyInPattern.matcher(plain);
+			if (matcher.find()) {
+				ChatSender.noteWriteChannel(channelIdOrName(matcher.group(1)));
+				return false;
+			}
+		}
+
+		// Has to start the line, or anybody could write "You are currently in ..."
+		// in chat and have it believed.
+		String prefix = ConfigManager.get().channelListPrefix;
+		if (prefix == null || prefix.isEmpty() || !plain.startsWith(prefix)) {
 			return false;
 		}
 
-		String prefix = ConfigManager.get().channelListPrefix;
-		if (prefix != null && !prefix.isEmpty() && !plain.contains(prefix)) {
+		// EarthMC remembers your channel between sessions and says so on join, so
+		// this is what keeps a Global tab from writing into nation chat.
+		if (writePattern != null) {
+			Matcher matcher = writePattern.matcher(plain);
+			if (matcher.find()) {
+				String id = channelIdOrName(matcher.group(1));
+				ChatSender.noteWriteChannel(id);
+				noteIn(id);
+			}
+		}
+
+		// The join line names one channel and counts the rest, so it is no answer to
+		// the question of which channels you are in.
+		if (ticksUntilApply <= 0 || listEntryPattern == null || PARTIAL_LIST.matcher(plain).find()) {
 			return false;
 		}
 
@@ -171,7 +199,7 @@ public final class ChannelSync {
 
 		joined.clear();
 		joined.addAll(listed);
-		ChatTabs.syncLanguageTabs(joined);
+		ChatTabs.syncChannelTabs(joined);
 
 		ticksUntilApply = -1;
 		boolean hide = hideResponse;
@@ -179,11 +207,15 @@ public final class ChannelSync {
 		return hide;
 	}
 
-	private static void channelJoined(String name) {
-		String id = resolveChannelId(name);
-		if (id == null) {
-			return;
+	/** Records that you are in a channel the server has not listed yet. */
+	public static void noteIn(String id) {
+		if (joined.add(id)) {
+			ChatTabs.syncChannelTabs(joined);
 		}
+	}
+
+	private static void channelJoined(String name) {
+		String id = channelIdOrName(name);
 
 		// The server confirms a switch this way however it was triggered, so this
 		// is also how a manual /tc or /ch join is picked up.
@@ -192,23 +224,29 @@ public final class ChannelSync {
 		if (ChatConfig.PARTY_CHANNEL.equals(id)) {
 			ChatTabs.setPartyActive(true);
 		}
-		if (joined.add(id)) {
-			ChatTabs.syncLanguageTabs(joined);
-		}
+		noteIn(id);
 	}
 
 	private static void channelLeft(String name) {
-		String id = resolveChannelId(name);
-		if (id == null) {
-			return;
-		}
+		String id = channelIdOrName(name);
+		ChatSender.noteLeftChannel(id);
 
 		if (ChatConfig.PARTY_CHANNEL.equals(id)) {
 			ChatTabs.setPartyActive(false);
 		}
 		if (joined.remove(id)) {
-			ChatTabs.syncLanguageTabs(joined);
+			ChatTabs.syncChannelTabs(joined);
 		}
+	}
+
+	/**
+	 * The configured id for a channel, or the server's own name for one the config
+	 * does not know. Writing in an unknown channel still has to count as not writing
+	 * in any of the known ones.
+	 */
+	private static String channelIdOrName(String name) {
+		String id = resolveChannelId(name);
+		return id != null ? id : name.toLowerCase(Locale.ROOT);
 	}
 
 	/** Maps a channel name as the server writes it onto a configured channel id. */

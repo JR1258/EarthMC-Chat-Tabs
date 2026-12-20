@@ -3,7 +3,7 @@
 	"id": "emcchat",
 	"version": "${version}",
 	"name": "EarthMC Chat",
-	"description": "Tabbed chat for EarthMC: global, local, town, nation, DMs and any language channels you are in, each in its own tab.",
+	"description": "Tabbed chat for EarthMC: global, local, town, nation, DMs, plus Premium and any language channels you are in, each in its own tab.",
 	"authors": [
 		"JR1258"
 	],

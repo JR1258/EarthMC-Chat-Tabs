@@ -1,5 +1,6 @@
 package net.earthmcchat.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.earthmcchat.chat.ChatSender;
 import net.earthmcchat.chat.ChatTabs;
 import net.earthmcchat.ui.ChannelLabel;
@@ -68,7 +69,8 @@ public class ChatScreenMixin {
 			ChatPatchesCompat.beginChatScreenFrame();
 			ChatPatchesCompat.moveSearchBarAbove(
 				(ChatScreen) (Object) this,
-				TabBar.topEdge(minecraft.font, graphics.guiWidth(), graphics.guiHeight()));
+				TabBar.topEdge(minecraft.font, graphics.guiWidth(), graphics.guiHeight()),
+				TabBar.leftEdge(minecraft.font, graphics.guiWidth(), graphics.guiHeight()));
 		}
 
 		if (this.input != null && this.input.getValue().isEmpty()) {
@@ -89,7 +91,7 @@ public class ChatScreenMixin {
 		at = @At("HEAD"),
 		cancellable = true)
 	private void emcchat$clickTabBar(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
-		if (!ServerCheck.active() || event.button() != 0 || !emcchat$tabsVisible()) {
+		if (!ServerCheck.active() || event.button() != InputConstants.MOUSE_BUTTON_LEFT || !emcchat$tabsVisible()) {
 			return;
 		}
 		Minecraft minecraft = Minecraft.getInstance();

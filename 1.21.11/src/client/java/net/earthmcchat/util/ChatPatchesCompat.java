@@ -2,10 +2,12 @@ package net.earthmcchat.util;
 
 import net.earthmcchat.EarthMCChat;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.GuiMessage;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.ChatScreen;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 
 /**
@@ -20,6 +22,8 @@ import java.lang.reflect.Field;
  */
 public final class ChatPatchesCompat {
 	private static final String MOD_ID = "chatpatches";
+	/** Log tag it gives the chat it restores on join. */
+	private static final String RESTORED_TAG = "Restored";
 	private static final String[] WIDGET_FIELDS = {"searchField", "searchButton"};
 	/** Breathing room between their search row and the top of the tab bar. */
 	public static final int GAP_ABOVE_TABS = 5;
@@ -31,6 +35,8 @@ public final class ChatPatchesCompat {
 	private static final int SEARCH_Y_OFFSET = -31;
 
 	private static boolean renderingChatScreen;
+	/** The chat screen whose search bar has been moved, if any. */
+	private static WeakReference<ChatScreen> movedIn = new WeakReference<>(null);
 
 	private static Boolean present;
 	private static Field @Nullable [] widgets;
@@ -48,13 +54,22 @@ public final class ChatPatchesCompat {
 		return present;
 	}
 
+	/** Whether this is a line of an earlier session that Chat Patches has put back. */
+	public static boolean isRestored(GuiMessage message) {
+		return loaded() && message.tag() != null && RESTORED_TAG.equals(message.tag().logTag());
+	}
+
 	/**
 	 * Bottom-aligns the search widgets against the top of the tab bar, so they
-	 * stack instead of overlapping.
+	 * stack instead of overlapping. Up there they cover the newest chat line, so
+	 * they are left alone while the tabs are nowhere near them. Once moved they
+	 * stay moved until chat closes, rather than hopping as unread counts change
+	 * the width of the bar.
 	 *
 	 * @param tabBarTop y of the topmost pixel of the tab bar
+	 * @param tabBarLeft x of the leftmost pixel of the tab bar
 	 */
-	public static void moveSearchBarAbove(ChatScreen screen, int tabBarTop) {
+	public static void moveSearchBarAbove(ChatScreen screen, int tabBarTop, int tabBarLeft) {
 		if (!loaded()) {
 			return;
 		}
@@ -62,6 +77,13 @@ public final class ChatPatchesCompat {
 		Field[] fields = resolve(screen);
 		if (fields == null) {
 			return;
+		}
+
+		if (movedIn.get() != screen) {
+			if (tabBarLeft > rightEdge(screen, fields) + GAP_ABOVE_TABS) {
+				return;
+			}
+			movedIn = new WeakReference<>(screen);
 		}
 
 		int bottom = tabBarTop - GAP_ABOVE_TABS;
@@ -80,6 +102,20 @@ public final class ChatPatchesCompat {
 				return;
 			}
 		}
+	}
+
+	private static int rightEdge(ChatScreen screen, Field[] fields) {
+		int right = 0;
+		for (Field field : fields) {
+			try {
+				if (field.get(screen) instanceof AbstractWidget widget) {
+					right = Math.max(right, widget.getX() + widget.getWidth());
+				}
+			} catch (ReflectiveOperationException | RuntimeException e) {
+				warnOnce(e);
+			}
+		}
+		return right;
 	}
 
 	/**
@@ -145,7 +181,7 @@ public final class ChatPatchesCompat {
 		if (widgets == null && resolved) {
 			return "Chat Patches: installed, but its search widgets were not found";
 		}
-		return "Chat Patches: search bar moved above the tabs"
+		return "Chat Patches: search bar kept clear of the tabs"
 			+ (backdropIntercepted ? ", backdrop following" : ", backdrop NOT intercepted (open search once to check)");
 	}
 

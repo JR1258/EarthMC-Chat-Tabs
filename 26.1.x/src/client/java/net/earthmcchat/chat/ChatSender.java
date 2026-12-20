@@ -24,10 +24,13 @@ import java.util.Set;
  * back in the channel you were actually talking in.
  */
 public final class ChatSender {
-	/** EarthMC puts you in global on join. */
-	private static final String DEFAULT_WRITE_CHANNEL = "global";
+	/**
+	 * Used until the server says where you are. Matches no channel, so the first
+	 * message from a tab always switches rather than trusting a guess.
+	 */
+	private static final String UNKNOWN_CHANNEL = "";
 
-	private static String writeChannel = DEFAULT_WRITE_CHANNEL;
+	private static String writeChannel = UNKNOWN_CHANNEL;
 	/** tab id -> the channel you last wrote to while that tab was open. */
 	private static final Map<String, String> lastChannelPerTab = new HashMap<>();
 	private static final Set<String> warnedChannels = new HashSet<>();
@@ -37,7 +40,7 @@ public final class ChatSender {
 
 	public static void reset() {
 		CommandEcho.reset();
-		writeChannel = DEFAULT_WRITE_CHANNEL;
+		writeChannel = UNKNOWN_CHANNEL;
 		lastChannelPerTab.clear();
 		warnedChannels.clear();
 	}
@@ -157,6 +160,17 @@ public final class ChatSender {
 		if (tab != null && !tab.showsEverything() && ChatTabs.accepts(tab, channelId)) {
 			lastChannelPerTab.put(tab.id, channelId);
 		}
+	}
+
+	/**
+	 * Called when you leave a channel. The server moves you to another one without
+	 * saying which, so leaving the one you were writing in makes it unknown.
+	 */
+	public static void noteLeftChannel(String channelId) {
+		if (channelId.equals(writeChannel)) {
+			writeChannel = UNKNOWN_CHANNEL;
+		}
+		lastChannelPerTab.values().removeIf(channelId::equals);
 	}
 
 	/**
