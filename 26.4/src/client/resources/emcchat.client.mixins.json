@@ -1,0 +1,17 @@
+{
+	"required": true,
+	"package": "net.earthmcchat.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ChatComponentMixin",
+		"ChatScreenMixin",
+		"CommandSuggestionsMixin",
+		"SearchBackdropMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}
