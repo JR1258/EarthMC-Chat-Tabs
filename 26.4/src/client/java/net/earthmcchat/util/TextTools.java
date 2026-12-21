@@ -27,12 +27,26 @@ public final class TextTools {
 		Map.entry("yellow", 'e'),
 		Map.entry("white", 'f'));
 
+	/** What vanilla draws an icon in place of, such as a player's face. */
+	private static final String ICON = "\uFFFC";
+
 	private TextTools() {
 	}
 
-	/** The message with every bit of styling removed - what {@code match} patterns run against. */
+	/**
+	 * The message with every bit of styling removed - what {@code match} patterns run
+	 * against. Icons are left out: Chat Heads puts one before each name, which
+	 * {@code getString()} writes as {@code [Steve head]Steve} and no pattern expects.
+	 */
 	public static String plain(Component component) {
-		return component.getString();
+		StringBuilder out = new StringBuilder();
+		component.visitWithoutResult((style, text) -> {
+			if (!ICON.equals(text)) {
+				out.append(text);
+			}
+			return Optional.empty();
+		}, Style.EMPTY);
+		return out.toString();
 	}
 
 	/**
@@ -43,6 +57,9 @@ public final class TextTools {
 	public static String legacy(Component component) {
 		StringBuilder out = new StringBuilder();
 		component.visitWithoutResult((style, text) -> {
+			if (ICON.equals(text)) {
+				return Optional.empty();
+			}
 			appendStyle(out, style);
 			out.append(text);
 			return Optional.empty();
