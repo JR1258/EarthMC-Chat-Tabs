@@ -60,7 +60,7 @@ public class EarthMCChatClient implements ClientModInitializer {
 		});
 
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-			ChatTabs.reset();
+			ChatTabs.onJoin();
 			ChatSender.reset();
 			ChannelSync.onJoin();
 		});

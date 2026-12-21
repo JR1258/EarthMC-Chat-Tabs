@@ -12,4 +12,7 @@ public interface ChatComponentDuck {
 	 * @param messages the messages to show, oldest first
 	 */
 	void emcchat$setDisplayedMessages(List<GuiMessage> messages);
+
+	/** Whether the chat hud holds no messages at all. */
+	boolean emcchat$isEmpty();
 }

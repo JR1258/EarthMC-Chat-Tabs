@@ -87,7 +87,8 @@ public final class CrateFilter {
 
 		String item = matcher.groupCount() >= 2 ? matcher.group(2) : null;
 		if (item == null) {
-			return true;
+			// Nothing was won yet: "X voted and received a gold crate".
+			return false;
 		}
 		String needle = item.trim().toLowerCase(Locale.ROOT);
 		for (String rare : config.rareCrateItems) {

@@ -83,8 +83,12 @@ public class ChatConfig {
 	 */
 	private static final String SCOPE = "(?:\\|[^\\]]*)?";
 
+	private static final String CRATE_PATTERN =
+		"(?i)^[^\\s:]+ (?:(?:won|received) (?:(\\d+) gold|an? (.+?)) from an? .*(?:crate|box)"
+			+ "|(?:(?:has )?voted|got lucky) and received an? .*(?:crate|box))";
+
 	/** Bumped when the built-in channel patterns change; see {@link ConfigManager}. */
-	public static final int CURRENT_VERSION = 14;
+	public static final int CURRENT_VERSION = 15;
 	/**
 	 * Deliberately defaults to 1, not {@link #CURRENT_VERSION}: Gson runs field
 	 * initialisers, so a config file written before this key existed has to end
@@ -96,6 +100,14 @@ public class ChatConfig {
 	public String channelListPrefix = "You are currently in";
 	/** Pulls each channel name out of that reply, e.g. {@code town (read)}. */
 	public String channelListEntryPattern = "([A-Za-z]+) \\((?:read|write)\\)";
+	/**
+	 * The channel your messages currently go to, e.g. {@code nation (write)}. Read from
+	 * the {@code /ch list} reply and from the shorter line EarthMC prints on join,
+	 * {@code You are currently in nation (write) and 2 other channels}.
+	 */
+	public String channelWritePattern = "([A-Za-z]+) \\(write\\)";
+	/** Printed when you ask to join the channel you are already writing in. */
+	public String channelAlreadyInPattern = "^\u00bb You are already in this channel\\. Type '/channel leave ([A-Za-z]+)'";
 	/** Live confirmation that you joined a channel. */
 	public String channelJoinPattern = "^\u00bb You have joined the channel: ([A-Za-z]+)\\.";
 	/** Live confirmation that you left a channel. */
@@ -112,10 +124,11 @@ public class ChatConfig {
 	/** How to handle crate/vote win announcements. */
 	public CrateMode crateMessages = CrateMode.ALL_TAB;
 	/**
-	 * Recognises a crate win. Group 1 is the amount of gold won, group 2 the name
-	 * of the item won; exactly one of the two matches.
+	 * Recognises a crate announcement. For a win, group 1 is the amount of gold or
+	 * group 2 the name of the item. Neither is set when somebody was merely handed a
+	 * crate for voting, which is never rare.
 	 */
-	public String cratePattern = "^\\S+ won (?:(\\d+) gold|an? (.+?)) from an? .*crate";
+	public String cratePattern = CRATE_PATTERN;
 	/** Gold wins of at least this much count as rare. */
 	public int rareGoldThreshold = 100;
 	/** Item wins that count as rare, matched case-insensitively. */
@@ -124,7 +137,7 @@ public class ChatConfig {
 	/** Show mutes in the warnlist. Bans and warnings are always shown. */
 	public boolean showMutes = false;
 	/** Recognises a mute line, so it can be dropped when {@link #showMutes} is off. */
-	public String mutePattern = "^\\S+ (?:tempmuted|unmuted|muted) \\S+";
+	public String mutePattern = "^[^\\s:]+ (?:tempmuted|unmuted|muted) \\S+";
 
 	public List<ChannelDef> channels = new ArrayList<>();
 	public List<TabDef> tabs = new ArrayList<>();
@@ -232,14 +245,18 @@ public class ChatConfig {
 			.aliases("party", "p"));
 
 		// Staff punishments: "Czipsu35 tempbanned shuai278762 for 1 day for '...'".
+		// The name may not contain a colon: townless players chat as "Name: message",
+		// and "Bob: muted him" is somebody talking, not a punishment.
 		channels.add(new ChannelDef("warnlist", "Warnlist", "#FF6B6B", null)
-			.match("^\\S+ (?:IP-)?(?:tempbanned|unbanned|banned|tempmuted|unmuted|muted|unwarned|warned|kicked) \\S+")
+			.match("^[^\\s:]+ (?:IP-)?(?:tempbanned|unbanned|banned|tempmuted|unmuted|muted|unwarned|warned|kicked) \\S+")
 			.aliases("warnlist", "punishments"));
 
-		// Crate/vote win announcements. Matched before "system" so the crate
-		// filter can act on them; only the All tab shows this channel.
+		// Crate and vote announcements: "X won 32 gold from a gold crate", "X won 16
+		// gold from a bruh box", "X voted and received a gold crate". Matched before
+		// "system" so the crate filter can act on them; only the All tab shows this
+		// channel.
 		channels.add(new ChannelDef("crate", "Crates", "#FFD24A", null)
-			.match("^\\S+ won (?:\\d+ gold|an? .+?) from an? .*crate")
+			.match(CRATE_PATTERN)
 			.aliases("crate", "crates"));
 
 		// Server notices. Kept separate so they can be filtered out of Global.
@@ -247,8 +264,7 @@ public class ChatConfig {
 			.match(
 				"^\u00bb ",
 				"^\u2620",
-				"has voted and received",
-				" (?:joined|left) the game$",
+				"^[^\\s:]+ (?:joined|left) the game$",
 				"^\\[VoteParty\\]",
 				"^\\[TownyMap\\]",
 				"^You are (?:now|no longer) AFK",
@@ -289,14 +305,19 @@ public class ChatConfig {
 	/** Channel whose first message makes a Party tab appear. */
 	public static final String PARTY_CHANNEL = "party";
 
+	/** Premium members' chat. Gets a tab while you are in it. */
+	public static final String PREMIUM_CHANNEL = "premium";
+
 	/** Channel holding staff bans, warnings and mutes. */
 	public static final String WARNLIST_CHANNEL = "warnlist";
 
 	static {
 		LANGUAGES.put("chinese", new String[]{"Chinese", "CN|ZH|CHI|Chinese|中文"});
+		LANGUAGES.put("czech", new String[]{"Czech", "CZ|CZE|Czech|Čeština"});
 		LANGUAGES.put("dutch", new String[]{"Dutch", "NL|DUT|Dutch|Nederlands"});
 		LANGUAGES.put("french", new String[]{"French", "FR|FRE|French|Français"});
 		LANGUAGES.put("german", new String[]{"German", "DE|GER|German|Deutsch"});
+		LANGUAGES.put("italian", new String[]{"Italian", "IT|ITA|Italian|Italiano"});
 		LANGUAGES.put("japanese", new String[]{"Japanese", "JP|JA|JPN|Japanese|日本語"});
 		LANGUAGES.put("polish", new String[]{"Polish", "PL|POL|Polish|Polski"});
 		LANGUAGES.put("portuguese", new String[]{"Portuguese", "PT|POR|Portuguese|Português"});

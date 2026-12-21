@@ -8,16 +8,18 @@ Grab the jar for your Minecraft version from [Releases](https://github.com/JR125
 
 | Jar | Minecraft | Java |
 | --- | --- | --- |
+| `+26.4` | 26.4 | 25 |
+| `+26.3` | 26.3 | 25 |
 | `+26.2` | 26.2 | 25 |
 | `+26.1` | 26.1 – 26.1.2 | 25 |
 | `+1.21.11` | 1.21.11 | 21 |
 
 ## What it does
 
-- **Tabs** for Global, Local, Town, Nation, DMs and Warnlist, plus Party and language tabs that appear only while you are actually in those channels. Nothing is thrown away — switching tabs restores that channel's backlog.
+- **Tabs** for Global, Local, Town, Nation, DMs and Warnlist, plus Premium, Party and language tabs that appear only while you are actually in those channels. Nothing is thrown away — switching tabs restores that channel's backlog.
 - **Typing follows the tab.** Open Town, start typing, and it runs `/tc` for you. Combined tabs remember which channel you last talked in; DMs reply with `/r`.
 - **Unread counts** on the tabs, and in a screen corner while chat is closed.
-- **Vote party filter** — crate spam kept out of Global, hidden entirely, or reduced to rare wins only.
+- **Vote party filter** — vote, crate and bruh box spam kept out of Global, hidden entirely, or reduced to rare wins only.
 - **Custom tabs** combining any channels: `/emcchat addtab Home_Base nation town local`. They fold away the tabs they replace.
 - **Settings** through Mod Menu or `/emcchat settings`; everything else lives in `config/emcchat.json`.
 
@@ -28,10 +30,10 @@ EarthMC only documents its global chat format, so the patterns here were built b
 ## Building
 
 ```bash
-cd 26.2 && ./gradlew build      # or 26.1.x, or 1.21.11
+cd 26.4 && ./gradlew build      # or 26.3, 26.2, 26.1.x, 1.21.11
 ```
 
-The three folders are near-identical; version-specific code is confined to `util/Vanilla.java`. To have builds land straight in your mods folder, put `mods_dir=/path/to/instance/mods` in a `local.properties` beside `build.gradle` — that file is not committed.
+The folders are near-identical; most version-specific code is confined to `util/Vanilla.java`. To have builds land straight in your mods folder, put `mods_dir=/path/to/instance/mods` in a `local.properties` beside `build.gradle` — that file is not committed.
 
 ## Credits
 

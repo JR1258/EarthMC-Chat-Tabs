@@ -56,6 +56,8 @@ public final class ConfigManager {
 			}
 		} catch (Exception e) {
 			EarthMCChat.LOGGER.error("Failed to read {}, falling back to defaults", PATH, e);
+			// The next save would overwrite it, and it may be one stray comma away from fine.
+			keepCopy(".broken");
 			config = ChatConfig.createDefault();
 		}
 	}
@@ -73,11 +75,7 @@ public final class ConfigManager {
 	 * left alongside as {@code .bak} either way.
 	 */
 	private static void migrate() {
-		try {
-			Files.copy(PATH, PATH.resolveSibling(PATH.getFileName() + ".bak"), StandardCopyOption.REPLACE_EXISTING);
-		} catch (IOException e) {
-			EarthMCChat.LOGGER.warn("Could not back up {} before updating it", PATH, e);
-		}
+		keepCopy(".bak");
 
 		ChatConfig fresh = ChatConfig.createDefault();
 		int keptChannels = config.channels.size();
@@ -87,6 +85,8 @@ public final class ConfigManager {
 		config.tabs = ChatConfig.mergeTabs(config.tabs, fresh.tabs);
 		config.channelListPrefix = fresh.channelListPrefix;
 		config.channelListEntryPattern = fresh.channelListEntryPattern;
+		config.channelWritePattern = fresh.channelWritePattern;
+		config.channelAlreadyInPattern = fresh.channelAlreadyInPattern;
 		config.channelJoinPattern = fresh.channelJoinPattern;
 		config.channelLeavePattern = fresh.channelLeavePattern;
 		config.cratePattern = fresh.cratePattern;
@@ -101,6 +101,13 @@ public final class ConfigManager {
 			config.tabs.size(), keptTabs, config.channels.size(), keptChannels);
 	}
 
+	private static void keepCopy(String suffix) {
+		try {
+			Files.copy(PATH, PATH.resolveSibling(PATH.getFileName() + suffix), StandardCopyOption.REPLACE_EXISTING);
+		} catch (IOException e) {
+			EarthMCChat.LOGGER.warn("Could not keep a copy of {}", PATH, e);
+		}
+	}
 
 	public static void save() {
 		try {

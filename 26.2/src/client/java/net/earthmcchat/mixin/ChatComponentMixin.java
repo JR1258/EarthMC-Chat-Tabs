@@ -19,7 +19,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Mixin(ChatComponent.class)
@@ -69,21 +68,27 @@ public abstract class ChatComponentMixin implements ChatComponentDuck {
 		}
 	}
 
-	@Inject(method = "clearMessages", at = @At("HEAD"))
+	// Early, because Chat Patches clears the chat itself on F3+D and cancels the rest.
+	@Inject(method = "clearMessages", at = @At("HEAD"), order = 500)
 	private void emcchat$clearMessages(boolean history, CallbackInfo ci) {
-		ChatTabs.clear();
+		// Vanilla clears the input history along with the chat when you disconnect.
+		// Chat Patches stops it, so ChatTabs looks at what is left on the next join.
+		if (!history) {
+			ChatTabs.clear();
+		}
+	}
+
+	@Override
+	public boolean emcchat$isEmpty() {
+		return this.allMessages.isEmpty();
 	}
 
 	@Override
 	public void emcchat$setDisplayedMessages(List<GuiMessage> messages) {
-		int from = Math.max(0, messages.size() - 100);
-		List<GuiMessage> newestFirst = new ArrayList<>(messages.size() - from);
-		for (int i = messages.size() - 1; i >= from; i--) {
-			newestFirst.add(messages.get(i));
-		}
-
+		// Not cut to vanilla's 100: it trims to its own limit with the next message,
+		// and Chat Patches raises that limit.
 		this.allMessages.clear();
-		this.allMessages.addAll(newestFirst);
+		this.allMessages.addAll(messages.reversed());
 		this.refreshTrimmedMessages();
 		this.resetChatScroll();
 	}

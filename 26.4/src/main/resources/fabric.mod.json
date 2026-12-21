@@ -1,0 +1,44 @@
+{
+	"schemaVersion": 1,
+	"id": "emcchat",
+	"version": "${version}",
+	"name": "EarthMC Chat",
+	"description": "Tabbed chat for EarthMC: global, local, town, nation, DMs, plus Premium and any language channels you are in, each in its own tab.",
+	"authors": [
+		"JR1258"
+	],
+	"contact": {
+		"homepage": "https://github.com/JR1258/EarthMC-Chat-Tabs",
+		"issues": "https://github.com/JR1258/EarthMC-Chat-Tabs/issues",
+		"sources": "https://github.com/JR1258/EarthMC-Chat-Tabs"
+	},
+	"license": "GPL-3.0-only",
+	"icon": "assets/emcchat/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"main": [
+			"net.earthmcchat.EarthMCChat"
+		],
+		"client": [
+			"net.earthmcchat.EarthMCChatClient"
+		],
+		"modmenu": [
+			"net.earthmcchat.integration.ModMenuIntegration"
+		]
+	},
+	"mixins": [
+		{
+			"config": "emcchat.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
+	}
+}

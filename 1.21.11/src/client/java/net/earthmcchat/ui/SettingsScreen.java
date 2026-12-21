@@ -11,6 +11,7 @@ import net.earthmcchat.config.ChatConfig;
 import net.earthmcchat.config.ConfigManager;
 import net.earthmcchat.config.CrateMode;
 import net.earthmcchat.config.TabAlign;
+import net.earthmcchat.util.ChatPatchesCompat;
 import net.earthmcchat.util.Vanilla;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
@@ -23,6 +24,7 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 
 /** Settings screen, reachable from Mod Menu or {@code /emcchat settings}. */
@@ -43,7 +45,7 @@ public class SettingsScreen extends Screen {
 
 		this.layout.addTitleHeader(this.title, this.font);
 
-		GridLayout grid = new GridLayout().spacing(8);
+		GridLayout grid = new GridLayout().spacing(4);
 		GridLayout.RowHelper rows = grid.createRowHelper(2);
 
 		rows.addChild(toggle("enabled", config.enabled, value -> config.enabled = value));
@@ -52,6 +54,8 @@ public class SettingsScreen extends Screen {
 		rows.addChild(toggle("auto_sync", config.autoSyncLanguageChannels, value -> config.autoSyncLanguageChannels = value));
 		rows.addChild(toggle("hide_sync_output", config.hideAutoSyncOutput, value -> config.hideAutoSyncOutput = value));
 		rows.addChild(toggle("show_mutes", config.showMutes, value -> config.showMutes = value));
+		rows.addChild(toggle("hide_bundled", config.hideBundledTabs, value -> config.hideBundledTabs = value));
+		rows.addChild(toggle("echo_commands", config.echoCommandOutput, value -> config.echoCommandOutput = value));
 
 		TabAlign tabAlign = config.tabAlign == null ? TabAlign.RIGHT : config.tabAlign;
 		rows.addChild(CycleButton.builder(TabAlign::label, tabAlign)
@@ -76,6 +80,13 @@ public class SettingsScreen extends Screen {
 			.create(0, 0, BUTTON_WIDTH, 20,
 				Component.translatable("emcchat.option.crates"),
 				(button, value) -> config.crateMessages = value));
+		rows.addChild(number("rare_gold", config.rareGoldThreshold, List.of(32, 64, 100, 250, 500),
+			value -> config.rareGoldThreshold = value));
+		rows.addChild(number("stored_messages", config.maxStoredMessages, List.of(250, 500, 1000, 2500, 5000),
+			value -> config.maxStoredMessages = value));
+		if (ChatPatchesCompat.loaded()) {
+			rows.addChild(toggle("move_search", config.moveChatPatchesSearchBar, value -> config.moveChatPatchesSearchBar = value));
+		}
 
 		this.layout.addToContents(grid);
 		this.layout.addToFooter(Button.builder(CommonComponents.GUI_DONE, button -> this.onClose()).width(200).build());
@@ -86,6 +97,18 @@ public class SettingsScreen extends Screen {
 
 	private CycleButton<Boolean> toggle(String key, boolean initial, Consumer<Boolean> setter) {
 		return CycleButton.onOffBuilder(initial)
+			.withTooltip(value -> Tooltip.create(Component.translatable("emcchat.option." + key + ".tooltip")))
+			.create(0, 0, BUTTON_WIDTH, 20,
+				Component.translatable("emcchat.option." + key),
+				(button, value) -> setter.accept(value));
+	}
+
+	/** Cycles through some sensible values, plus whatever was set in the config file. */
+	private CycleButton<Integer> number(String key, int initial, List<Integer> choices, Consumer<Integer> setter) {
+		TreeSet<Integer> values = new TreeSet<>(choices);
+		values.add(initial);
+		return CycleButton.<Integer>builder(value -> Component.literal(value.toString()), initial)
+			.withValues(List.copyOf(values))
 			.withTooltip(value -> Tooltip.create(Component.translatable("emcchat.option." + key + ".tooltip")))
 			.create(0, 0, BUTTON_WIDTH, 20,
 				Component.translatable("emcchat.option." + key),
